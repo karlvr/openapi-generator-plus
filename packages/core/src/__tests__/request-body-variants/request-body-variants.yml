@@ -1,0 +1,115 @@
+openapi: 3.0.3
+info:
+  title: Request body variants
+  version: '1.0'
+paths:
+  /profile:
+    put:
+      operationId: updateProfile
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UserProfilePatch'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/ProfileImageUpload'
+      responses:
+        '204':
+          description: Updated
+  /profile/image:
+    post:
+      description: An operation from the spec with the name that the variant of updateProfile would get
+      operationId: updateProfileMultipart
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UserProfilePatch'
+      responses:
+        '204':
+          description: Updated
+  /things:
+    post:
+      operationId: createThing
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Thing'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/ThingForm'
+          text/plain:
+            schema:
+              type: string
+            example: A thing
+          '*/*':
+            schema:
+              type: string
+              format: binary
+      responses:
+        '201':
+          description: Created
+  /things/{id}:
+    put:
+      operationId: replaceThing
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Thing'
+          application/xml:
+            schema:
+              $ref: '#/components/schemas/Thing'
+      responses:
+        '204':
+          description: Replaced
+    patch:
+      operationId: patchThing
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Thing'
+      responses:
+        '204':
+          description: Patched
+components:
+  schemas:
+    UserProfilePatch:
+      type: object
+      properties:
+        name:
+          type: string
+    ProfileImageUpload:
+      type: object
+      required:
+        - image
+      properties:
+        image:
+          type: string
+          format: binary
+    Thing:
+      type: object
+      properties:
+        name:
+          type: string
+    ThingForm:
+      type: object
+      properties:
+        title:
+          type: string

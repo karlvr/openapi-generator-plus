@@ -204,6 +204,7 @@ export function toCodegenOperation(fullPath: string, method: string, operation: 
 		requiredParams,
 
 		requestBody: bodyParam || null,
+		requestBodyVariantOf: null,
 
 		securityRequirements: securityRequirements || null,
 		defaultResponse: defaultResponse || null,
@@ -245,7 +246,10 @@ function parametersHaveExamples(parameters: CodegenParameters | null): boolean {
 	return !!idx.find(parameters, param => !!param.examples?.length)
 }
 
-function requestBodyHasExamples(parameter: CodegenRequestBody | null): boolean {
+/**
+ * Returns true when any content of the request body has examples.
+ */
+export function requestBodyHasExamples(parameter: CodegenRequestBody | null): boolean {
 	if (!parameter || !parameter.contents) {
 		return false
 	}

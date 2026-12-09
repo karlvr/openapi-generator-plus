@@ -1,9 +1,10 @@
-import { CodegenBaseGeneratorConstructor, CodegenGenerator, CodegenGeneratorContext } from '@openapi-generator-plus/types'
+import { CodegenBaseGeneratorConstructor, CodegenGenerator, CodegenGeneratorContext, CodegenRequestBodyContentStrategy } from '@openapi-generator-plus/types'
 import { stringLiteralValueOptions } from './utils'
 import { CodegenNativeTypeImpl, CodegenTransformingNativeTypeImpl, CodegenComposingNativeTypeImpl } from './native-type'
 import * as allOperationGroupingStrategies from './operation-grouping'
 import * as idx from '@openapi-generator-plus/indexed-type'
 import { defaultLog } from './logging'
+import { defaultRequestBodyVariantName } from './process/request-body-variants'
 
 /**
  * A partial generator implementation that should be the base of all generators.
@@ -28,6 +29,8 @@ const baseGenerator: CodegenBaseGeneratorConstructor = function(config, context)
 			}
 			return true
 		},
+		requestBodyContentStrategy: () => CodegenRequestBodyContentStrategy.SINGLE_OPERATION,
+		toRequestBodyVariantName: (operation, content) => defaultRequestBodyVariantName(operation, content, name => context.generator().toIdentifier(name)),
 	}
 }
 

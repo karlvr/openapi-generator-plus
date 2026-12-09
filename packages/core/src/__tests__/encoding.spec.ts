@@ -291,3 +291,17 @@ test('multipart/form-data conflicts in identifiers', async() => {
 	expect(infoHeaderProperty2).toBeDefined()
 	expect(infoHeaderProperty2!.name).toEqual(generator.toIteratedSchemaName(generator.toIdentifier('value_header'), undefined, 1))
 })
+
+test('multipart/form-data keeps the required request body', async() => {
+	const result = await createTestDocument('encoding/multipart-form-data-basic.yml', {
+		nativeTypeUsageTransformer: (usage) => ({
+			default: (nativeType) => usage.required ? nativeType.nativeType : `${nativeType.nativeType}?`,
+		}),
+	})
+
+	const requestBody = result.groups[0].operations[0].requestBody!
+	expect(requestBody.defaultContent.encoding).not.toBeNull()
+	expect(requestBody.defaultContent.required).toBe(true)
+	expect(requestBody.required).toBe(true)
+	expect(requestBody.nativeType!.nativeType).not.toMatch(/\?$/)
+})

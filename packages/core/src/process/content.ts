@@ -266,7 +266,7 @@ export function applyCodegenContentEncoding(content: CodegenContent, encodingSpe
 		Object.assign(content, createSchemaUsage(
 			newSchema,
 			{
-				required: false,
+				required: content.required,
 				nullable: false,
 				readOnly: false,
 				writeOnly: false,

@@ -246,9 +246,27 @@ function equalNativeType(a: CodegenNativeType, b: CodegenNativeType | undefined)
 	if (a.parentType !== b.parentType) {
 		return false
 	}
-	if (a.componentType !== b.componentType) {
+	if (!equalComponentNativeType(a.componentType, b.componentType)) {
 		return false
 	}
 	
 	return true
+}
+
+/**
+ * Returns true when both component types are `null`, or when both have the same type strings.
+ * The comparison does not include the component type of a component type. A transforming native type creates a new
+ * component type for each access, and that component type always has a component type of its own, so a deep
+ * comparison would not end.
+ */
+function equalComponentNativeType(a: CodegenNativeType | null, b: CodegenNativeType | null): boolean {
+	if (!a || !b) {
+		return !a && !b
+	}
+
+	return a.nativeType === b.nativeType
+		&& a.serializedType === b.serializedType
+		&& a.literalType === b.literalType
+		&& a.concreteType === b.concreteType
+		&& a.parentType === b.parentType
 }

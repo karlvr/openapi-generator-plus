@@ -1,4 +1,4 @@
-import { CodegenContent, CodegenLogLevel, CodegenMediaType, CodegenOperation, CodegenParameters, CodegenRequestBody, CodegenResponses, CodegenSchemaPurpose, CodegenSecurityRequirements, CodegenServer, CodegenVendorExtensions } from '@openapi-generator-plus/types'
+import { CodegenContent, CodegenExamples, CodegenLogLevel, CodegenMediaType, CodegenOperation, CodegenParameters, CodegenRequestBody, CodegenResponses, CodegenSchemaPurpose, CodegenSecurityRequirements, CodegenServer, CodegenVendorExtensions } from '@openapi-generator-plus/types'
 import type { OpenAPI, OpenAPIV2 } from 'openapi-types'
 import { isOpenAPIReferenceObject, isOpenAPIV3Operation } from '../openapi-type-guards'
 import { InternalCodegenState } from '../types'
@@ -243,7 +243,7 @@ function parametersHaveExamples(parameters: CodegenParameters | null): boolean {
 		return false
 	}
 
-	return !!idx.find(parameters, param => !!param.examples?.length)
+	return !!idx.find(parameters, param => hasExamples(param.examples))
 }
 
 /**
@@ -254,7 +254,7 @@ export function requestBodyHasExamples(parameter: CodegenRequestBody | null): bo
 		return false
 	}
 
-	return !!parameter.contents.find(c => !!c.examples?.length)
+	return !!parameter.contents.find(c => hasExamples(c.examples))
 }
 
 function responsesHaveExamples(responses: CodegenResponses | null): boolean {
@@ -262,7 +262,14 @@ function responsesHaveExamples(responses: CodegenResponses | null): boolean {
 		return false
 	}
 
-	return !!idx.findEntry(responses, response => response.contents && response.contents.find(c => !!c.examples?.length))
+	return !!idx.findEntry(responses, response => response.contents && response.contents.find(c => hasExamples(c.examples)))
+}
+
+/**
+ * Returns true when the examples collection has at least one example.
+ */
+function hasExamples(examples: CodegenExamples | null): boolean {
+	return !!examples && !idx.isEmpty(examples)
 }
 
 function toUniqueMediaTypes(mediaTypes: CodegenMediaType[]): CodegenMediaType[] {

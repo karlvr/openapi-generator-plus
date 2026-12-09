@@ -1,0 +1,48 @@
+openapi: 3.0.3
+info:
+  title: Operation examples
+  version: '1.0'
+paths:
+  /with:
+    post:
+      operationId: withExamples
+      parameters:
+        - name: q
+          in: query
+          schema:
+            type: string
+          example: search
+      requestBody:
+        content:
+          text/plain:
+            schema:
+              type: string
+            example: A request
+      responses:
+        '200':
+          description: OK
+          content:
+            text/plain:
+              schema:
+                type: string
+              example: A response
+  /without:
+    post:
+      operationId: withoutExamples
+      parameters:
+        - name: q
+          in: query
+          schema:
+            type: string
+      requestBody:
+        content:
+          text/plain:
+            schema:
+              type: string
+      responses:
+        '200':
+          description: OK
+          content:
+            text/plain:
+              schema:
+                type: string

@@ -108,6 +108,8 @@ test('variants for form and text contents, but not for a wildcard content', asyn
 	expect(text.requestBody!.defaultContent.mediaType.mediaType).toEqual('text/plain')
 	expect(text.requestBody!.nativeType!.nativeType).toEqual('string')
 	expect(text.requestBody!.examples).not.toBeNull()
+	expect(text.hasRequestBodyExamples).toBe(true)
+	expect(form.hasRequestBodyExamples).toBe(false)
 })
 
 test('no variant for a content with the same native type', async() => {

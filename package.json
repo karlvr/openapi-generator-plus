@@ -15,7 +15,7 @@
     "clean:node": "pnpm --recursive exec rm -rf node_modules && rm -rf node_modules",
     "link": "pnpm --recursive exec pnpm link",
     "lint": "pnpm --recursive lint",
-    "release": "pnpm clean && pnpm lint && pnpm build && pnpm test && pnpm publish --recursive && pnpm exec changeset tag && pnpm install",
+    "release": "pnpm clean && pnpm lint && pnpm build && pnpm test && pnpm publish --recursive && pnpm exec changeset git-tag && pnpm install",
     "release:version": "pnpm changeset version && pnpm install",
     "test": "pnpm --recursive test",
     "test-core": "cd packages/core && pnpm t -- --watch",
@@ -32,7 +32,7 @@
   },
   "homepage": "https://github.com/karlvr/openapi-generator-plus#readme",
   "devDependencies": {
-    "@changesets/cli": "^2.31.0",
+    "@changesets/cli": "^3.1.0",
     "@eslint/js": "^10.0.1",
     "@stylistic/eslint-plugin": "^5.10.0",
     "@types/jest": "^30.0.0",

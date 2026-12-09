@@ -1,37 +1,125 @@
-name: Publish package to npmjs
+# Release with Changesets.
+#
+# - On each push to main, if there are changesets, open or update the version pull request
+#   as a draft.
+# - To publish, mark that pull request ready and merge it. With no changesets left, the run for
+#   that push publishes the versions that are not on npm yet, then pushes the git tags and makes
+#   the GitHub releases.
+# - To retry a release that failed, run this workflow by hand on main
+#   (Actions > Release > Run workflow).
+#
+# Each job has only the permissions it needs. The pack job builds the package but cannot
+# publish. The publish job can publish but does not build.
+#
+# npm trusts this workflow by its file name (publish.yml), so do not rename the file.
+name: Release
 
 on:
+  push:
+    branches:
+      - main
   workflow_dispatch:
 
+permissions: {}
+
 concurrency:
-  group: publish
+  group: ${{ github.workflow }}-${{ github.ref }}
 
 jobs:
-  publish:
-    name: Publish
+  select-mode:
+    name: Select mode
     runs-on: ubuntu-latest
     permissions:
-      contents: write
-      id-token: write
+      contents: read
+    outputs:
+      mode: ${{ steps.select-mode.outputs.mode }}
+      publish-plan-artifact-id: ${{ steps.select-mode.outputs.publish-plan-artifact-id }}
     steps:
       - name: Check branch
         if: ${{ github.ref_name != github.event.repository.default_branch }}
         run: |
-          echo "::error::Publish must run from ${{ github.event.repository.default_branch }}, not $GITHUB_REF_NAME."
+          echo "::error::Release must run from ${{ github.event.repository.default_branch }}, not $GITHUB_REF_NAME."
           exit 1
       - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
       - uses: pnpm/action-setup@v6
       - uses: actions/setup-node@v7
         with:
           node-version-file: .nvmrc
           cache: pnpm
-          registry-url: https://registry.npmjs.org
+      - run: pnpm install --frozen-lockfile
+      - uses: changesets/action/select-mode@v2
+        id: select-mode
+
+  version:
+    name: Version
+    needs: select-mode
+    if: ${{ needs.select-mode.outputs.mode == 'version' }}
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      pull-requests: write
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - uses: changesets/action/version@v2
+        with:
+          commit-message: "chore(release): version packages"
+          pr-title: "chore(release): version packages"
+          # Keep the pull request a draft until you mark it ready. It goes back to draft when new changesets update it.
+          pr-draft: always
+
+  pack:
+    name: Pack
+    needs: select-mode
+    if: ${{ needs.select-mode.outputs.mode == 'publish' }}
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    outputs:
+      pack-dir-artifact-id: ${{ steps.pack.outputs.pack-dir-artifact-id }}
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
       - run: pnpm install --frozen-lockfile
       - run: pnpm build
-      - name: Configure Git
-        run: |
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-      - run: pnpm publish --recursive --no-git-checks
-      - run: pnpm exec changeset tag
-      - run: git push origin --tags
+      - uses: changesets/action/pack@v2
+        id: pack
+        with:
+          publish-plan-artifact-id: ${{ needs.select-mode.outputs.publish-plan-artifact-id }}
+
+  publish:
+    name: Publish
+    needs: pack
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      id-token: write
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+      # Install only to get the Changesets CLI. Do not run dependency scripts in the job that can publish.
+      - run: pnpm install --frozen-lockfile --ignore-scripts
+      - uses: changesets/action/publish@v2
+        with:
+          pack-dir-artifact-id: ${{ needs.pack.outputs.pack-dir-artifact-id }}

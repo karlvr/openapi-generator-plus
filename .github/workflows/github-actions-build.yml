@@ -1,5 +1,8 @@
 name: Node CI
-on: [push]
+on:
+  push:
+  # The Release workflow calls this workflow, and publishes only when it succeeds.
+  workflow_call:
 jobs:
   build:
     runs-on: ubuntu-latest

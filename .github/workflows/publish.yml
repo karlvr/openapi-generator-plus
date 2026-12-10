@@ -3,8 +3,8 @@
 # - On each push to main, if there are changesets, open or update the version pull request
 #   as a draft.
 # - To publish, mark that pull request ready and merge it. With no changesets left, the run for
-#   that push publishes the versions that are not on npm yet, then pushes the git tags and makes
-#   the GitHub releases.
+#   that push runs Node CI (github-actions-build.yml). If Node CI succeeds, it publishes the
+#   versions that are not on npm yet, then pushes the git tags and makes the GitHub releases.
 # - To retry a release that failed, run this workflow by hand on main
 #   (Actions > Release > Run workflow).
 #
@@ -77,9 +77,18 @@ jobs:
           # Keep the pull request a draft until you mark it ready. It goes back to draft when new changesets update it.
           pr-draft: always
 
+  ci:
+    name: CI
+    needs: select-mode
+    if: ${{ needs.select-mode.outputs.mode == 'publish' }}
+    permissions:
+      contents: read
+    uses: ./.github/workflows/github-actions-build.yml
+
   pack:
     name: Pack
-    needs: select-mode
+    # Do not publish code that fails CI.
+    needs: [select-mode, ci]
     if: ${{ needs.select-mode.outputs.mode == 'publish' }}
     runs-on: ubuntu-latest
     permissions:

@@ -1,0 +1,34 @@
+openapi: 3.0.3
+info:
+  title: Multipart
+  version: '1.0'
+paths:
+  /photos:
+    post:
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required:
+                - photo
+              properties:
+                photo:
+                  type: string
+                  format: binary
+                thumbnails:
+                  type: array
+                  items:
+                    type: string
+                    format: binary
+                caption:
+                  type: string
+            encoding:
+              photo:
+                contentType: image/jpeg
+              thumbnails:
+                contentType: image/png
+      responses:
+        204:
+          description: Created

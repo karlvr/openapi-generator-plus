@@ -1,5 +1,43 @@
 # @openapi-generator-plus/core
 
+## 2.34.0
+
+### Minor Changes
+
+- f96d116: Add request body variant operations for a request body with more than one content
+  
+  A generator can now ask for one operation for each content of a request body, such as `application/json` and `multipart/form-data`. Before, a generator could only use the default content, which is the first content, so a client could not send the other media types.
+  
+  `CodegenGenerator` has two new hooks. The base generator implements both, so a generator that spreads `baseGenerator` does not need to change.
+  
+  - `requestBodyContentStrategy()` returns `CodegenRequestBodyContentStrategy.SINGLE_OPERATION` or `OPERATION_PER_CONTENT`. The base generator returns `SINGLE_OPERATION`, so the output does not change.
+  - `toRequestBodyVariantName(operation, content)` returns the name of a variant operation. By default it adds `Multipart`, `Form`, `Json`, `Text`, `Binary` or the media type to the operation's name.
+  
+  With `OPERATION_PER_CONTENT`, the core adds a variant operation directly after the original operation for each further content whose native type is different from the native type of the default content. The original operation does not change. The variant operation has only its one content, and `requestBodyVariantOf` refers to the original operation. The core does not add a variant for a content without a schema, or for a wildcard media type.
+  
+  The names of the operations from the API spec take priority. When a variant's name is already in use in its group, the core adds a number to the variant's name, and it does not change the name of the other operation.
+  
+  `CodegenOperation` has a new property `requestBodyVariantOf`, which is `null` for an operation from the API spec.
+- f722e70: Require Node 22 or later
+  
+  Each package now declares `"engines": { "node": ">=22" }`. Node 18 and Node 20 have reached
+  end-of-life, and CI no longer tests them.
+
+### Patch Changes
+
+- 91cc0fc: Keep the subtypes of a discriminator, and the schemas in its `mapping`, when filtering by tag or path
+- e33543f: Compare the component types of native types by their type strings
+  
+  `CodegenNativeType.equals` compared the component types by object identity. Two native types with equal component types that were different objects did not compare equal. A transforming native type creates a new component type for each access, so a transforming native type was never equal to another one, or to itself. `equals` now compares the type strings of the component types.
+- 5d91861: Set the example flags of an operation when it has examples
+  
+  `hasParamExamples`, `hasQueryParamExamples`, `hasPathParamExamples`, `hasHeaderParamExamples`, `hasCookieParamExamples`, `hasFormParamExamples`, `hasRequestBodyExamples` and `hasResponseExamples` were always false. The check used the `length` of the examples, but `CodegenExamples` is an indexed collection, which does not have a `length`. A generator that uses these flags, for example to show an examples section in documentation, can now get true.
+- Updated dependencies [f96d116]
+- Updated dependencies [f722e70]
+  - @openapi-generator-plus/types@2.24.0
+  - @openapi-generator-plus/indexed-type@1.1.0
+  - @openapi-generator-plus/utils@1.2.0
+
 ## 2.33.0
 
 ### Minor Changes

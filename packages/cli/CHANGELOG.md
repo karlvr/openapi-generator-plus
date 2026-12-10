@@ -1,5 +1,26 @@
 # openapi-generator-plus
 
+## 2.23.0
+
+### Minor Changes
+
+- f722e70: Require Node 22 or later
+  
+  Each package now declares `"engines": { "node": ">=22" }`. Node 18 and Node 20 have reached
+  end-of-life, and CI no longer tests them.
+
+### Patch Changes
+
+- 8121872: Do not load `@openapi-generator-plus/types` at runtime
+  
+  The CLI imported the `CodegenLogLevel` enum, so it needed the types package at runtime, but it did not declare it as a dependency. It found it only through core, so it failed when core was linked or when the package manager does not hoist. The CLI now uses the values of the log levels, and needs only core at runtime.
+- Updated dependencies [91cc0fc]
+- Updated dependencies [e33543f]
+- Updated dependencies [5d91861]
+- Updated dependencies [f96d116]
+- Updated dependencies [f722e70]
+  - @openapi-generator-plus/core@2.34.0
+
 ## 2.22.0
 
 ### Minor Changes

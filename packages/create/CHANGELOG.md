@@ -1,5 +1,14 @@
 # create-openapi-generator-plus
 
+## 1.2.0
+
+### Minor Changes
+
+- f722e70: Require Node 22 or later
+  
+  Each package now declares `"engines": { "node": ">=22" }`. Node 18 and Node 20 have reached
+  end-of-life, and CI no longer tests them.
+
 ## 1.1.7
 
 ### Patch Changes

@@ -17,6 +17,9 @@
   },
   "author": "Karl von Randow",
   "license": "Apache-2.0",
+  "engines": {
+    "node": ">=22"
+  },
   "bugs": {
     "url": "https://github.com/karlvr/openapi-generator-plus/issues"
   },

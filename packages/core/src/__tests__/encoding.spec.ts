@@ -291,3 +291,52 @@ test('multipart/form-data conflicts in identifiers', async() => {
 	expect(infoHeaderProperty2).toBeDefined()
 	expect(infoHeaderProperty2!.name).toEqual(generator.toIteratedSchemaName(generator.toIdentifier('value_header'), undefined, 1))
 })
+
+test('multipart/form-data keeps the required request body', async() => {
+	const result = await createTestDocument('encoding/multipart-form-data-basic.yml', {
+		nativeTypeUsageTransformer: (usage) => ({
+			default: (nativeType) => usage.required ? nativeType.nativeType : `${nativeType.nativeType}?`,
+		}),
+	})
+
+	const requestBody = result.groups[0].operations[0].requestBody!
+	expect(requestBody.defaultContent.encoding).not.toBeNull()
+	expect(requestBody.defaultContent.required).toBe(true)
+	expect(requestBody.required).toBe(true)
+	expect(requestBody.nativeType!.nativeType).not.toMatch(/\?$/)
+})
+
+test('multipart/form-data wraps a binary part whatever its content type', async() => {
+	const result = await createTestDocument('encoding/multipart-form-data-binary-content-type.yml')
+
+	const op = result.groups[0].operations[0]
+	const schema = op.requestBody!.schema as CodegenObjectSchema
+	expect(schema.scopedName.length).toBe(2) /* As we made a nested schema for the metadata */
+
+	const encoding = op.requestBody!.defaultContent.encoding!
+
+	/* A single binary part */
+	const photoEncoding = idx.get(encoding.properties, 'photo')!
+	expect(photoEncoding.contentType).toEqual('image/jpeg')
+	expect(photoEncoding.valueProperty!.schema.schemaType).toEqual(CodegenSchemaType.FILE)
+
+	const photoProperty = idx.get(schema.properties!, 'photo')!
+	expect(photoProperty.schema.schemaType).toEqual(CodegenSchemaType.OBJECT)
+	expect(photoProperty.schema.purpose).toBe(CodegenSchemaPurpose.METADATA)
+	expect(photoProperty.required).toBe(true)
+
+	/* An array of binary parts */
+	const thumbnailsEncoding = idx.get(encoding.properties, 'thumbnails')!
+	expect(thumbnailsEncoding.contentType).toEqual('image/png')
+	expect(thumbnailsEncoding.valueProperty!.schema.schemaType).toEqual(CodegenSchemaType.FILE)
+
+	const thumbnailsProperty = idx.get(schema.properties!, 'thumbnails')!
+	expect(thumbnailsProperty.schema.schemaType).toEqual(CodegenSchemaType.ARRAY)
+	expect(thumbnailsProperty.schema.component!.schema.purpose).toBe(CodegenSchemaPurpose.METADATA)
+
+	/* A text part is not wrapped */
+	const captionEncoding = idx.get(encoding.properties, 'caption')!
+	expect(captionEncoding.contentType).toEqual('text/plain')
+	expect(captionEncoding.valueProperty).toBeNull()
+	expect(idx.get(schema.properties!, 'caption')!.schema.schemaType).toEqual(CodegenSchemaType.STRING)
+})

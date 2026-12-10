@@ -266,7 +266,7 @@ export function applyCodegenContentEncoding(content: CodegenContent, encodingSpe
 		Object.assign(content, createSchemaUsage(
 			newSchema,
 			{
-				required: false,
+				required: content.required,
 				nullable: false,
 				readOnly: false,
 				writeOnly: false,
@@ -307,11 +307,21 @@ function propertyRequiresMetadata(encoding: CodegenContentEncoding, propertyEnco
 	return false	
 }
 
+/**
+ * Returns true when a part of a `multipart/form-data` body can carry file metadata, such as a filename.
+ * A part can when it is binary, whatever its content type, or when its content type is `application/octet-stream`.
+ */
 function propertySupportsFileMetadata(encoding: CodegenContentEncoding, propertyEncoding: CodegenContentPropertyEncoding): boolean {
-	if (encoding.mediaType.mimeType === 'multipart/form-data' && propertyEncoding.contentType === 'application/octet-stream') {
+	if (encoding.mediaType.mimeType !== 'multipart/form-data') {
+		return false
+	}
+	if (propertyEncoding.contentType === 'application/octet-stream') {
 		return true
 	}
-	return false
+
+	const property = propertyEncoding.property
+	const partSchema = isCodegenArraySchema(property.schema) && property.schema.component ? property.schema.component.schema : property.schema
+	return partSchema.schemaType === CodegenSchemaType.BINARY
 }
 
 /**

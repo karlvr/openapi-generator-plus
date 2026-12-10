@@ -15,6 +15,7 @@ import { createObjectSchema } from './process/schema/object'
 import { createOneOfSchema } from './process/schema/one-of'
 import { addToScope, interfaceForProperty, scopeOf } from './process/schema/utils'
 import { toUniqueScopedName, usedSchemaName } from './process/schema/naming'
+import { addRequestBodyVariants } from './process/request-body-variants'
 
 function groupOperations(operationInfos: CodegenOperation[], state: InternalCodegenState) {
 	const strategy = state.generator.operationGroupingStrategy()
@@ -25,6 +26,8 @@ function groupOperations(operationInfos: CodegenOperation[], state: InternalCode
 	}
 
 	uniqueifyOperationNames(groups, state)
+	addRequestBodyVariants(groups, state)
+	setOperationUniqueNames(groups, state)
 
 	return idx.allValues(groups)
 }
@@ -64,8 +67,13 @@ function uniqueifyOperationNames(groups: CodegenOperationGroups, state: Internal
 			}
 		}
 	}
+}
 
-	/* Set operation.uniqueName */
+/**
+ * Set each operation's `uniqueName`, which is unique across all groups.
+ * Use this after the operation names are unique within their groups.
+ */
+function setOperationUniqueNames(groups: CodegenOperationGroups, state: InternalCodegenState) {
 	const allOperations = idx.allValues(groups).reduce((result, group) => {
 		result.push(...group.operations); return result 
 	}, [] as CodegenOperation[])
@@ -79,6 +87,20 @@ function uniqueifyOperationNames(groups: CodegenOperationGroups, state: Internal
 			}
 		}
 	}
+}
+
+/**
+ * Compare operations to sort them by name, with each request body variant directly after the operation that it is a variant of.
+ * The variants of one operation keep their order.
+ */
+function compareOperations(a: CodegenOperation, b: CodegenOperation): number {
+	const aOriginal = a.requestBodyVariantOf || a
+	const bOriginal = b.requestBodyVariantOf || b
+	if (aOriginal !== bOriginal) {
+		return aOriginal.name.localeCompare(bOriginal.name)
+	}
+
+	return (a.requestBodyVariantOf ? 1 : 0) - (b.requestBodyVariantOf ? 1 : 0)
 }
 
 function findDuplicateNamesLowerCase(operations: CodegenOperation[]): string[] {
@@ -150,7 +172,7 @@ function processCodegenOperationGroup(group: CodegenOperationGroup, state: Inter
 	}
 
 	/* Sort operations */
-	group.operations.sort((a, b) => a.name.localeCompare(b.name))
+	group.operations.sort(compareOperations)
 	return true
 }
 

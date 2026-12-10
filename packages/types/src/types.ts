@@ -105,6 +105,19 @@ export interface CodegenGenerator {
 	initialValue: (options: CodegenInitialValueOptions) => CodegenValue | null
 
 	operationGroupingStrategy: () => CodegenOperationGroupingStrategy
+	/**
+	 * Return how the generator wants operations whose request body has more than one content.
+	 */
+	requestBodyContentStrategy: () => CodegenRequestBodyContentStrategy
+	/**
+	 * Return the name of a request body variant operation: an operation that sends one content of the request body of another operation.
+	 * Use this when the request body content strategy is `OPERATION_PER_CONTENT`.
+	 * The name does not have to be unique, as the core adds a number to a name that another operation in the group already has.
+	 * @param operation the operation whose request body has the content
+	 * @param content the content that the variant operation sends
+	 * @returns a name that is safe as an identifier
+	 */
+	toRequestBodyVariantName: (operation: CodegenOperation, content: CodegenContent) => string
 	allOfStrategy: () => CodegenAllOfStrategy
 	anyOfStrategy: () => CodegenAnyOfStrategy
 	oneOfStrategy: () => CodegenOneOfStrategy
@@ -268,6 +281,13 @@ export interface CodegenOperation {
 	requiredParams: CodegenParameters | null
 
 	requestBody: CodegenRequestBody | null
+	/**
+	 * The operation that this operation is a request body variant of, or `null` if this operation comes directly from the API spec.
+	 * A request body variant has the same path, method, parameters and responses as the operation it is a variant of,
+	 * but its request body has only one of the contents of that operation's request body.
+	 * See `CodegenRequestBodyContentStrategy.OPERATION_PER_CONTENT`.
+	 */
+	requestBodyVariantOf: CodegenOperation | null
 
 	securityRequirements: CodegenSecurityRequirements | null
 	vendorExtensions: CodegenVendorExtensions | null
@@ -1246,6 +1266,28 @@ export enum CodegenOneOfStrategy {
 	NATIVE = 'NATIVE',
 	/** Convert the oneOf structure to interfaces schemas with relationships */
 	INTERFACE = 'INTERFACE',
+}
+
+/**
+ * How the core represents an operation whose request body has more than one content, such as
+ * `application/json` and `multipart/form-data`.
+ */
+export enum CodegenRequestBodyContentStrategy {
+	/**
+	 * Each operation in the API spec becomes one operation. Its request body keeps all of its contents,
+	 * and the first content is its default content. The generator handles the contents.
+	 * Use this when one generated function or route handles every content, as in a server that receives each media type on the same route.
+	 * This is the strategy of the base generator.
+	 */
+	SINGLE_OPERATION = 'SINGLE_OPERATION',
+	/**
+	 * The core adds a request body variant operation directly after the original operation for each further content
+	 * whose native type is different from the native type of the default content.
+	 * The original operation keeps all of its contents and its default content. Each variant operation has only its one content.
+	 * The core skips contents without a schema, and contents with a wildcard media type.
+	 * Use this when a generated function sends one content, as in a client.
+	 */
+	OPERATION_PER_CONTENT = 'OPERATION_PER_CONTENT',
 }
 
 /**

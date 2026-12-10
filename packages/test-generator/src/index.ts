@@ -1,4 +1,4 @@
-import { CodegenAllOfStrategy, CodegenAnyOfStrategy, CodegenGeneratorConstructor, CodegenGeneratorType, CodegenNativeTypeTransformers, CodegenOneOfStrategy, CodegenOperationGroupingStrategy, CodegenSchemaPurpose, CodegenSchemaType, CodegenSchemaUsage } from '@openapi-generator-plus/types'
+import { CodegenAllOfStrategy, CodegenAnyOfStrategy, CodegenGeneratorConstructor, CodegenGeneratorType, CodegenNativeTypeTransformers, CodegenOneOfStrategy, CodegenOperationGroupingStrategy, CodegenRequestBodyContentStrategy, CodegenSchemaPurpose, CodegenSchemaType, CodegenSchemaUsage } from '@openapi-generator-plus/types'
 import { camelCase } from 'lodash'
 import pluralize from 'pluralize'
 
@@ -11,6 +11,7 @@ export interface TestCodegenConfig {
 	allOfStrategy?: CodegenAllOfStrategy
 	anyOfStrategy?: CodegenAnyOfStrategy
 	oneOfStrategy?: CodegenOneOfStrategy
+	requestBodyContentStrategy?: CodegenRequestBodyContentStrategy
 	supportsInheritance?: boolean
 	supportsMultipleInheritance?: boolean
 	expectLogWarnings?: boolean
@@ -132,6 +133,7 @@ const testGeneratorConstructor: CodegenGeneratorConstructor = (config, generator
 		allOfStrategy: () => generatorOptions.config.allOfStrategy || CodegenAllOfStrategy.NATIVE,
 		anyOfStrategy: () => generatorOptions.config.anyOfStrategy || CodegenAnyOfStrategy.NATIVE,
 		oneOfStrategy: () => generatorOptions.config.oneOfStrategy || CodegenOneOfStrategy.NATIVE,
+		requestBodyContentStrategy: () => generatorOptions.config.requestBodyContentStrategy || CodegenRequestBodyContentStrategy.SINGLE_OPERATION,
 		supportsMultipleInheritance: () => generatorOptions.config.supportsMultipleInheritance || false,
 		supportsInheritance: () => generatorOptions.config.supportsInheritance || false,
 		nativeCompositionCanBeScope: () => true,

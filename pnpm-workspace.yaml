@@ -4,3 +4,8 @@ allowBuilds:
   unrs-resolver: false
 patchedDependencies:
   getopts: patches/getopts.patch
+# Jest still depends on vulnerable glob and minimatch versions. Remove these overrides when Jest depends on fixed versions.
+overrides:
+  'glob@>=13 <14': ^14.0.9
+  'test-exclude@7': ^8.0.0
+  'minimatch@>=10 <11': ^11.0.12

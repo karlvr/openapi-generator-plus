@@ -1,5 +1,11 @@
 # @openapi-generator-plus/core
 
+## 2.35.1
+
+### Patch Changes
+
+- 25f2dd4: Upgrade minimatch to v11 to fix security vulnerabilities
+
 ## 2.35.0
 
 ### Minor Changes

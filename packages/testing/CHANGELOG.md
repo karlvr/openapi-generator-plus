@@ -1,5 +1,12 @@
 # @openapi-generator-plus/testing
 
+## 2.35.1
+
+### Patch Changes
+
+- Updated dependencies [25f2dd4]
+  - @openapi-generator-plus/core@2.35.1
+
 ## 2.35.0
 
 ### Patch Changes

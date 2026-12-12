@@ -1,10 +1,15 @@
 # Build, lint and test on each supported Node version.
 #
-# The Release workflow calls this workflow, and publishes only when it succeeds.
+# This workflow runs on each push to a branch other than main. The Release workflow tests main
+# instead: Release PR CI (release-pr-ci.yml) calls this workflow on the version pull request,
+# and the Release workflow calls it before it publishes, unless Release PR CI already tested
+# the same code.
 name: Node CI
 
 on:
   push:
+    branches-ignore:
+      - main
   workflow_call:
 
 permissions:

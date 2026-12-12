@@ -1,0 +1,71 @@
+# Run Node CI on the version pull request, and mark the pull request ready when CI succeeds.
+#
+# The Release workflow starts this workflow each time it opens or updates the version pull
+# request. It pushes that pull request with GITHUB_TOKEN, and such a push does not start
+# workflows, so the pull request does not get checks of its own. A pull request also does not
+# show the checks of a run that workflow_dispatch starts. So this workflow reports the result
+# as the "Node CI" commit status, which the pull request shows, with a link to the run.
+#
+# The Release workflow makes the pull request a draft each time it updates it, and GitHub does
+# not merge a draft. This workflow marks the pull request ready only when CI succeeds on the
+# pull request's current head commit. So an open, ready version pull request is safe to merge.
+name: Release PR CI
+
+on:
+  workflow_dispatch:
+
+permissions: {}
+
+# A newer update of the version pull request cancels the run for the older one.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  report-start:
+    name: Report start
+    runs-on: ubuntu-latest
+    permissions:
+      statuses: write
+    steps:
+      - name: Set the Node CI status to pending
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: gh api "repos/$GITHUB_REPOSITORY/statuses/$GITHUB_SHA" -f state=pending -f context="Node CI" -f description="Running" -f target_url="$RUN_URL"
+
+  ci:
+    name: CI
+    needs: report-start
+    permissions:
+      contents: read
+    uses: ./.github/workflows/github-actions-build.yml
+
+  report-result:
+    name: Report result
+    needs: ci
+    # A cancelled run reports nothing, because a newer run reports on the newer head commit.
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    permissions:
+      statuses: write
+      pull-requests: write
+    steps:
+      - name: Set the Node CI status to the result
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+          STATE: ${{ needs.ci.result == 'success' && 'success' || 'failure' }}
+          RESULT: ${{ needs.ci.result }}
+        run: gh api "repos/$GITHUB_REPOSITORY/statuses/$GITHUB_SHA" -f state="$STATE" -f context="Node CI" -f description="CI $RESULT" -f target_url="$RUN_URL"
+      - name: Mark the pull request ready
+        if: ${{ needs.ci.result == 'success' }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          head=$(gh pr view "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --json headRefOid --jq .headRefOid)
+          if [ "$head" != "$GITHUB_SHA" ]; then
+            echo "::notice::The pull request has a newer head commit than the one that this run tested, so it stays a draft."
+            exit 0
+          fi
+          gh pr ready "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY"

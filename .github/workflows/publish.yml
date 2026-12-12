@@ -1,10 +1,15 @@
 # Release with Changesets.
 #
 # - On each push to main, if there are changesets, open or update the version pull request
-#   as a draft.
-# - To publish, mark that pull request ready and merge it. With no changesets left, the run for
+#   as a draft, then start the Release PR CI workflow (release-pr-ci.yml) on it. That workflow
+#   shows the result as the "Node CI" commit status, and marks the pull request ready when CI
+#   succeeds.
+# - To publish, merge the version pull request when it is ready. With no changesets left, the run for
 #   that push runs Node CI (github-actions-build.yml). If Node CI succeeds, it publishes the
 #   versions that are not on npm yet, then pushes the git tags and makes the GitHub releases.
+#   When the push merged the version pull request, and Release PR CI succeeded on the same
+#   code, the run does not run Node CI again.
+# - Node CI does not run on pushes to main, because this workflow tests main in both modes.
 # - To retry a release that failed, run this workflow by hand on main
 #   (Actions > Release > Run workflow).
 #
@@ -58,9 +63,21 @@ jobs:
     if: ${{ needs.select-mode.outputs.mode == 'version' }}
     runs-on: ubuntu-latest
     permissions:
+      actions: write
       contents: write
       pull-requests: write
     steps:
+      # A push to main makes the open version pull request out of date, so make it a draft at once.
+      # Then it cannot be merged until Release PR CI tests the updated pull request.
+      - name: Make the version pull request a draft
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          pr=$(gh pr list --repo "$GITHUB_REPOSITORY" --head changeset-release/main --state open \
+            --json number,isDraft --jq '.[] | select(.isDraft | not) | .number')
+          if [ -n "$pr" ]; then
+            gh pr ready "$pr" --repo "$GITHUB_REPOSITORY" --undo
+          fi
       - uses: actions/checkout@v7
         with:
           persist-credentials: false
@@ -74,13 +91,52 @@ jobs:
         with:
           commit-message: "chore(release): version packages"
           pr-title: "chore(release): version packages"
-          # Keep the pull request a draft until you mark it ready. It goes back to draft when new changesets update it.
+          # Keep the pull request a draft until Release PR CI marks it ready. It goes back to draft when new changesets update it.
           pr-draft: always
+      # The version pull request is pushed with GITHUB_TOKEN, and that push does not start workflows.
+      # A workflow_dispatch event is the exception.
+      - name: Start Release PR CI on the version pull request
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh workflow run release-pr-ci.yml --repo "$GITHUB_REPOSITORY" --ref changeset-release/main
+
+  find-tested:
+    name: Find tested code
+    needs: select-mode
+    if: ${{ needs.select-mode.outputs.mode == 'publish' }}
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pull-requests: read
+      statuses: read
+    outputs:
+      tested: ${{ steps.find-tested.outputs.tested }}
+    steps:
+      # True when this push merged the version pull request, Release PR CI set the "Node CI"
+      # status of its head commit to success, and that commit has the same tree as this one.
+      # The trees differ when something else merged into main after Release PR CI ran.
+      - name: Compare with the version pull request that Release PR CI tested
+        id: find-tested
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          tested=false
+          head=$(gh api "repos/$GITHUB_REPOSITORY/commits/$GITHUB_SHA/pulls" --jq '[.[] | select(.head.ref == "changeset-release/main")][0].head.sha // empty')
+          if [ -n "$head" ]; then
+            state=$(gh api "repos/$GITHUB_REPOSITORY/commits/$head/status" --jq '[.statuses[] | select(.context == "Node CI")][0].state // empty')
+            head_tree=$(gh api "repos/$GITHUB_REPOSITORY/git/commits/$head" --jq .tree.sha)
+            tree=$(gh api "repos/$GITHUB_REPOSITORY/git/commits/$GITHUB_SHA" --jq .tree.sha)
+            if [ "$state" = success ] && [ "$head_tree" = "$tree" ]; then
+              tested=true
+              echo "::notice::Release PR CI already tested this code on $head, so Node CI does not run again."
+            fi
+          fi
+          echo "tested=$tested" >> "$GITHUB_OUTPUT"
 
   ci:
     name: CI
-    needs: select-mode
-    if: ${{ needs.select-mode.outputs.mode == 'publish' }}
+    needs: [select-mode, find-tested]
+    if: ${{ needs.select-mode.outputs.mode == 'publish' && needs.find-tested.outputs.tested != 'true' }}
     permissions:
       contents: read
     uses: ./.github/workflows/github-actions-build.yml
@@ -88,8 +144,11 @@ jobs:
   pack:
     name: Pack
     # Do not publish code that fails CI.
-    needs: [select-mode, ci]
-    if: ${{ needs.select-mode.outputs.mode == 'publish' }}
+    needs: [select-mode, find-tested, ci]
+    # Run when CI succeeded, or when CI did not run because Release PR CI already tested the same code.
+    if: >-
+      ${{ !cancelled() && needs.select-mode.outputs.mode == 'publish' && (needs.ci.result == 'success'
+      || (needs.ci.result == 'skipped' && needs.find-tested.outputs.tested == 'true')) }}
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -114,6 +173,8 @@ jobs:
   publish:
     name: Publish
     needs: pack
+    # A skipped CI job would skip this job too, unless the condition names only the pack job.
+    if: ${{ !cancelled() && needs.pack.result == 'success' }}
     runs-on: ubuntu-latest
     permissions:
       contents: write
